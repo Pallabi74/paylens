@@ -11,6 +11,7 @@ from experiments import show_experiments
 from assistant import show_assistant
 from data_quality import show_data_quality
 from database_client import DatabaseError, query_dataframe
+from snapshot_cache import load_snapshot, clear_snapshot
 import altair as alt
 
 st.set_page_config(
@@ -28,69 +29,6 @@ def run_query(sql):
         st.error(str(error))
         st.stop()
 
-
-orders = run_query("""
-    WITH payment_history AS (
-        SELECT
-            order_id,
-            COUNT(*) AS attempts,
-            MIN(attempt_number) FILTER (
-                WHERE payment_status = 'FAILED'
-            ) AS first_failure,
-            MAX(attempt_number) FILTER (
-                WHERE payment_status = 'SUCCESS'
-            ) AS last_success
-        FROM payment_attempts
-        GROUP BY order_id
-    )
-    SELECT
-        o.order_id,
-        m.merchant_id,
-        m.merchant_name,
-        m.industry,
-        (o.created_at AT TIME ZONE 'Asia/Kolkata')::date AS order_date,
-        o.order_amount,
-        o.order_status,
-        COALESCE(p.attempts, 0) AS attempts,
-        CASE
-            WHEN o.order_status = 'PAID'
-                AND p.last_success > p.first_failure
-            THEN 1
-            ELSE 0
-        END AS recovered
-    FROM orders o
-    JOIN merchants m
-        ON o.merchant_id = m.merchant_id
-    LEFT JOIN payment_history p
-        ON o.order_id = p.order_id
-""")
-
-
-payments = run_query("""
-    SELECT
-        order_id,
-        attempt_number,
-        payment_method,
-        payment_status,
-        failure_reason,
-        attempted_at,
-        completed_at
-    FROM payment_attempts
-""")
-
-
-
-
-
-orders["order_date"] = pd.to_datetime(
-    orders["order_date"]
-).dt.date
-
-
-min_date = orders["order_date"].min()
-max_date = orders["order_date"].max()
-
-all_orders = orders.copy()
 
 st.sidebar.title("PayLens")
 
@@ -127,6 +65,106 @@ if page == "Experiments":
 
     st.stop()
 
+if page == "Data Quality":
+    show_data_quality(run_query)
+    st.stop()
+
+analytics_pages = {
+    "Overview",
+    "Recovery Analytics",
+    "Merchant Insights"
+}
+
+refresh_requested = False
+
+if page in analytics_pages:
+    refresh_requested = st.sidebar.button("Refresh data")
+
+    if refresh_requested:
+        clear_snapshot()
+
+    st.sidebar.caption(
+        "Analytics snapshot refreshes on demand "
+        "or after 60 seconds on the next interaction."
+    )
+
+
+def read_snapshot(sql):
+    if page not in analytics_pages:
+        return run_query(sql)
+
+    try:
+        return load_snapshot(sql)
+    except DatabaseError as error:
+        st.error(str(error))
+        st.stop()
+
+
+orders = read_snapshot("""
+    WITH payment_history AS (
+        SELECT
+            order_id,
+            COUNT(*) AS attempts,
+            MIN(attempt_number) FILTER (
+                WHERE payment_status = 'FAILED'
+            ) AS first_failure,
+            MAX(attempt_number) FILTER (
+                WHERE payment_status = 'SUCCESS'
+            ) AS last_success
+        FROM payment_attempts
+        GROUP BY order_id
+    )
+    SELECT
+        o.order_id,
+        m.merchant_id,
+        m.merchant_name,
+        m.industry,
+        (o.created_at AT TIME ZONE 'Asia/Kolkata')::date AS order_date,
+        o.order_amount,
+        o.order_status,
+        COALESCE(p.attempts, 0) AS attempts,
+        CASE
+            WHEN o.order_status = 'PAID'
+                AND p.last_success > p.first_failure
+            THEN 1
+            ELSE 0
+        END AS recovered
+    FROM orders o
+    JOIN merchants m
+        ON o.merchant_id = m.merchant_id
+    LEFT JOIN payment_history p
+        ON o.order_id = p.order_id
+""")
+
+
+payments = read_snapshot("""
+    SELECT
+        order_id,
+        attempt_number,
+        payment_method,
+        payment_status,
+        failure_reason,
+        attempted_at,
+        completed_at
+    FROM payment_attempts
+""")
+
+
+
+
+
+if refresh_requested:
+    st.sidebar.success("Order and payment data refreshed.")
+
+orders["order_date"] = pd.to_datetime(
+    orders["order_date"]
+).dt.date
+
+
+min_date = orders["order_date"].min()
+max_date = orders["order_date"].max()
+
+all_orders = orders.copy()
 
 st.sidebar.header("Filters")
 
@@ -212,7 +250,7 @@ if page == "Recovery Analytics":
 
 if page == "Merchant Insights":
 
-    registry = run_query("""
+    registry = read_snapshot("""
         SELECT
             merchant_id,
             merchant_name,
@@ -230,9 +268,7 @@ if page == "Merchant Insights":
     st.stop()
 
 
-if page == "Data Quality":
-    show_data_quality(run_query)
-    st.stop()
+
 
 if page == "Assistant Lab":
     show_assistant(orders, payments, run_query)

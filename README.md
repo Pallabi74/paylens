@@ -214,3 +214,32 @@ The default local development database is not automatically hardened.
 ## Author
 
 Pallabi Barman
+
+## Dashboard Performance
+
+Analytics pages use a bounded 60-second data cache with manual
+refresh. Transaction investigation, assistant diagnostics and
+data quality checks continue to query the database directly.
+
+Experiments and Data Quality avoid unnecessary loading of the
+full order and payment datasets.
+
+### Local performance benchmark
+
+Dataset: 20,000 synthetic orders and 24,254 payment attempts.
+Environment: Apple M1, local PostgreSQL and Python.
+
+| Measurement | Latency |
+|---|---:|
+| Uncached median | 193.20 ms |
+| Cold cache | 187.93 ms |
+| Warm cache median | 0.57 ms |
+
+Warm-cache latency reduction: 99.71%.
+
+The benchmark measures dataset retrieval and DataFrame loading,
+not complete dashboard rendering or production performance.
+Uncached and warm-cache medians are based on five runs each.
+
+Four automated cache tests cover query reuse, manual refresh,
+DataFrame isolation and database connection scope isolation.
