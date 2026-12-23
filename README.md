@@ -246,3 +246,9 @@ Uncached and warm-cache medians are based on five runs each.
 
 Four automated cache tests cover query reuse, manual refresh,
 DataFrame isolation and database connection scope isolation.
+
+## Live Demo
+
+https://paylens-pallabi.streamlit.app
+
+Read-only public demo using synthetic payment data. Live Ollama inference is available in the local installation.
