@@ -5,6 +5,7 @@ from io import StringIO
 
 import pandas as pd
 import streamlit as st
+from transactions import show_transactions
 import altair as alt
 
 st.set_page_config(
@@ -65,24 +66,46 @@ orders = run_query("""
         ON o.order_id = p.order_id
 """)
 
+
 payments = run_query("""
     SELECT
         order_id,
+        attempt_number,
         payment_method,
         payment_status,
-        failure_reason
+        failure_reason,
+        attempted_at,
+        completed_at
     FROM payment_attempts
 """)
 
-st.title("PayLens")
-st.caption("Payment Recovery Intelligence | Synthetic Data")
+
+
 
 
 orders["order_date"] = pd.to_datetime(
     orders["order_date"]
 ).dt.date
 
+
+min_date = orders["order_date"].min()
+max_date = orders["order_date"].max()
+
 st.sidebar.title("PayLens")
+
+page = st.sidebar.radio(
+    "Workspace",
+    ["Overview", "Transactions"]
+)
+
+st.title(
+    "Payment Operations Overview"
+    if page == "Overview"
+    else "Transaction Investigation"
+)
+
+st.caption("PayLens | Synthetic payment data")
+
 st.sidebar.header("Filters")
 
 industries = ["All"] + sorted(
@@ -120,9 +143,6 @@ if merchant is not None:
         orders["merchant_id"] == merchant
     ]
 
-min_date = orders["order_date"].min()
-max_date = orders["order_date"].max()
-
 date_range = st.sidebar.date_input(
     "Order creation date",
     value=(min_date, max_date),
@@ -157,7 +177,13 @@ if orders.empty:
     st.info("No orders found for this selection.")
     st.stop()
 
+
+if page == "Transactions":
+    show_transactions(orders, payments)
+    st.stop()
+
 total_orders = len(orders)
+
 
 paid_orders = (
     orders["order_status"] == "PAID"
