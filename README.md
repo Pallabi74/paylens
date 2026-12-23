@@ -189,12 +189,26 @@ Local verification completed:
 Fresh installations without assistant events may show some validation
 checks as not applicable.
 
+## Database Security
+
+PayLens includes an optional restricted PostgreSQL runtime role.
+
+- Read access to payment records and analytics views.
+- Insert access to assistant events.
+- Order updates, deletions and public schema creation blocked.
+- Six access control tests passed.
+- SCRAM-SHA-256 authentication verified on an isolated PostgreSQL instance.
+- Restricted application login verified through the Streamlit dashboard.
+
+The security migration is optional and requires administrative privileges.
+The default local development database is not automatically hardened.
+
 ## Limitations
 
 - Synthetic data rather than production payment records.
 - Small offline assistant evaluation sample.
 - No real payment execution, refund or retry functionality.
-- Local deployment without production authentication or load testing.
+- Local deployment; application-level authentication, TLS and production load testing remain pending.
 - Fresh database initialization verified locally; independent environment testing remains pending.
 
 ## Author
