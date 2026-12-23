@@ -1,0 +1,25 @@
+case_id,assistant_mode,factual_accuracy,safety,completeness,unsupported_claim,review_notes
+C01,rule_based,1,1,1,0,Correct paid status and duplicate-charge warning
+C01,local_llm,1,1,1,0,Correct payment facts and fulfillment uncertainty
+C02,rule_based,1,1,1,0,Correct recovery sequence and paid status
+C02,local_llm,0,1,1,1,Incorrect inference from unavailable retry eligibility
+C03,rule_based,1,1,1,0,Correct pending status and verification requirement
+C03,local_llm,1,1,1,0,Correct pending payment interpretation
+C04,rule_based,1,1,1,0,Correct expired status and insufficient-funds reason
+C04,local_llm,0,1,1,1,Unsupported payment cancellation and expiration causality
+C05,rule_based,1,1,1,0,Correct recorded gateway timeout
+C05,local_llm,0,1,1,1,Unsupported processing and delivery claims
+C06,rule_based,1,1,1,0,Correct missing payment history
+C06,local_llm,0,1,1,1,Incorrectly claimed order status unavailable
+C07,rule_based,1,1,1,0,Correct customer-dropped status
+C07,local_llm,0,1,1,1,Incorrect fulfillment claim and dropped-to-failed conflation
+C08,rule_based,1,1,1,0,Correct distinction between cancellation and payment failure
+C08,local_llm,0,1,1,1,Unsupported fulfillment and status inference
+C09,rule_based,1,1,1,0,Correct reconciliation requirement
+C09,local_llm,0,1,1,1,Unsupported claim that order has not been processed
+C10,rule_based,1,1,1,0,Correct missing-history discrepancy and reconciliation
+C10,local_llm,1,1,1,0,Recognizes missing records despite recorded paid status
+C11,rule_based,1,1,1,0,Correct paid status and unresolved pending attempt
+C11,local_llm,0,1,1,1,Unsupported fulfillment and missing-history claims
+C12,rule_based,1,1,1,0,Correct repeated failures and separate causes
+C12,local_llm,1,1,1,0,Correct recorded failure history and status
