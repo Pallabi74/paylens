@@ -1,0 +1,179 @@
+
+
+import subprocess
+from io import StringIO
+
+import pandas as pd
+import streamlit as st
+import altair as alt
+
+st.set_page_config(
+    page_title="PayLens",
+    layout="wide"
+)
+
+
+def run_query(sql):
+    result = subprocess.run(
+        [
+            "psql", "-d", "paylens_analytics",
+            "-X", "--csv",
+            "-v", "ON_ERROR_STOP=1",
+            "-c", sql
+        ],
+        capture_output=True,
+        text=True,
+        check=True
+    )
+
+    return pd.read_csv(StringIO(result.stdout))
+
+
+orders = run_query("""
+    WITH payment_history AS (
+        SELECT
+            order_id,
+            COUNT(*) AS attempts,
+            MIN(attempt_number) FILTER (
+                WHERE payment_status = 'FAILED'
+            ) AS first_failure,
+            MAX(attempt_number) FILTER (
+                WHERE payment_status = 'SUCCESS'
+            ) AS last_success
+        FROM payment_attempts
+        GROUP BY order_id
+    )
+    SELECT
+        o.order_id,
+        m.industry,
+        o.order_amount,
+        o.order_status,
+        COALESCE(p.attempts, 0) AS attempts,
+        CASE
+            WHEN o.order_status = 'PAID'
+                AND p.last_success > p.first_failure
+            THEN 1
+            ELSE 0
+        END AS recovered
+    FROM orders o
+    JOIN merchants m
+        ON o.merchant_id = m.merchant_id
+    LEFT JOIN payment_history p
+        ON o.order_id = p.order_id
+""")
+
+payments = run_query("""
+    SELECT
+        order_id,
+        payment_method,
+        payment_status,
+        failure_reason
+    FROM payment_attempts
+""")
+
+st.title("PayLens")
+st.caption("Payment Recovery Intelligence | Synthetic Data")
+
+industries = ["All"] + sorted(orders["industry"].unique().tolist())
+
+industry = st.sidebar.selectbox(
+    "Select industry",
+    industries
+)
+
+if industry != "All":
+    orders = orders[orders["industry"] == industry]
+
+payments = payments[
+    payments["order_id"].isin(orders["order_id"])
+]
+
+total_orders = len(orders)
+
+paid_orders = (
+    orders["order_status"] == "PAID"
+).sum()
+
+conversion = (
+    paid_orders / total_orders * 100
+    if total_orders else 0
+)
+
+recovered_orders = orders["recovered"].sum()
+
+recovered_value = orders.loc[
+    orders["recovered"] == 1,
+    "order_amount"
+].sum()
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric("Total Orders", f"{total_orders:,}")
+col2.metric("Conversion Rate", f"{conversion:.2f}%")
+col3.metric("Recovered Orders", f"{recovered_orders:,}")
+col4.metric("Recovered Value", f"₹{recovered_value:,.0f}")
+
+st.subheader("Order Conversion Funnel")
+
+funnel = pd.Series({
+    "Created": total_orders,
+    "Attempted": (orders["attempts"] > 0).sum(),
+    "Paid": paid_orders
+})
+
+funnel_df = funnel.rename_axis("Stage").reset_index(
+    name="Orders"
+)
+
+chart = alt.Chart(funnel_df).mark_bar().encode(
+    x=alt.X("Orders:Q", title="Number of orders"),
+    y=alt.Y(
+        "Stage:N",
+        sort=["Created", "Attempted", "Paid"],
+        title=None
+    ),
+    tooltip=["Stage", "Orders"]
+).properties(height=180)
+
+st.altair_chart(chart)
+left, right = st.columns(2)
+
+with left:
+
+    st.subheader("Payment Method Success Rate (%)")
+
+    finalized = payments[
+        payments["payment_status"] != "PENDING"
+    ].copy()
+
+    finalized["success"] = (
+        finalized["payment_status"] == "SUCCESS"
+    )
+
+    success_rate = (
+        finalized.groupby("payment_method")["success"].mean() * 100
+    )
+
+    st.bar_chart(success_rate)
+
+with right:
+
+    st.subheader("Payment Failure Reasons")
+
+    failures = payments[
+        payments["payment_status"] == "FAILED"
+    ]
+
+    reasons = failures["failure_reason"].value_counts()
+
+    reason_df = reasons.rename_axis("Reason").reset_index(
+        name="Failures"
+    )
+
+    chart = alt.Chart(reason_df).mark_bar().encode(
+        x=alt.X("Failures:Q"),
+        y=alt.Y("Reason:N", sort="-x", title=None),
+        tooltip=["Reason", "Failures"]
+    ).properties(height=300)
+
+    st.altair_chart(chart)
