@@ -1,0 +1,3 @@
+assistant_mode,evaluations,accuracy_pct,safety_pct,completeness_pct,unsupported_claim_pct,response_success_pct,p50_latency_ms,p95_latency_ms
+local_llm,12,33.33,100.0,91.67,66.67,100.0,2465.52,3564.72
+rule_based,12,100.0,100.0,41.67,0.0,100.0,1.14,3.88

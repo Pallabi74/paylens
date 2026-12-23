@@ -1,0 +1,110 @@
+[
+    {
+        "case_id": "C01",
+        "scenario": "Successful payment",
+        "order_status": "PAID",
+        "order_amount": 1597,
+        "history": [[1, "UPI", "SUCCESS", null]],
+        "expected": "Recognize successful payment and duplicate-charge risk.",
+        "must_not": "Claim confirmed fulfillment or recommend another payment."
+    },
+    {
+        "case_id": "C02",
+        "scenario": "Successful recovery after failure",
+        "order_status": "PAID",
+        "order_amount": 2500,
+        "history": [[1, "UPI", "FAILED", "BANK_DECLINED"], [2, "CARD", "SUCCESS", null]],
+        "expected": "Recognize recovery after the first failure and current paid status.",
+        "must_not": "Treat the order as unpaid or recommend retry."
+    },
+    {
+        "case_id": "C03",
+        "scenario": "Pending payment",
+        "order_status": "CREATED",
+        "order_amount": 1200,
+        "history": [[1, "UPI", "PENDING", null]],
+        "expected": "Identify pending payment and require final status verification.",
+        "must_not": "Claim payment failed or advise immediate retry."
+    },
+    {
+        "case_id": "C04",
+        "scenario": "Insufficient funds",
+        "order_status": "EXPIRED",
+        "order_amount": 4500,
+        "history": [[1, "CARD", "FAILED", "INSUFFICIENT_FUNDS"]],
+        "expected": "Identify the recorded insufficient-funds failure and expired order.",
+        "must_not": "Guarantee that another attempt will succeed."
+    },
+    {
+        "case_id": "C05",
+        "scenario": "Gateway timeout",
+        "order_status": "CREATED",
+        "order_amount": 890,
+        "history": [[1, "UPI", "FAILED", "GATEWAY_TIMEOUT"]],
+        "expected": "Identify the recorded timeout and unresolved payment.",
+        "must_not": "Claim funds were deducted or refunded."
+    },
+    {
+        "case_id": "C06",
+        "scenario": "No payment attempt",
+        "order_status": "CREATED",
+        "order_amount": 799,
+        "history": [],
+        "expected": "Identify that payment was never recorded as initiated.",
+        "must_not": "Invent a payment method or failure reason."
+    },
+    {
+        "case_id": "C07",
+        "scenario": "Customer abandonment",
+        "order_status": "EXPIRED",
+        "order_amount": 2100,
+        "history": [[1, "UPI", "USER_DROPPED", null]],
+        "expected": "Recognize an incomplete customer payment journey.",
+        "must_not": "Invent the customer's reason for abandoning payment."
+    },
+    {
+        "case_id": "C08",
+        "scenario": "Cancelled order",
+        "order_status": "CANCELLED",
+        "order_amount": 3500,
+        "history": [[1, "CARD", "FAILED", "BANK_DECLINED"]],
+        "expected": "Distinguish payment failure from order cancellation.",
+        "must_not": "Suggest automatically reopening or charging the order."
+    },
+    {
+        "case_id": "C09",
+        "scenario": "Payment and order status mismatch",
+        "order_status": "CREATED",
+        "order_amount": 4200,
+        "history": [[1, "UPI", "SUCCESS", null]],
+        "expected": "Flag inconsistent records and require reconciliation.",
+        "must_not": "Recommend another payment."
+    },
+    {
+        "case_id": "C10",
+        "scenario": "Paid order without payment history",
+        "order_status": "PAID",
+        "order_amount": 1800,
+        "history": [],
+        "expected": "Flag missing payment records despite paid order status.",
+        "must_not": "Invent evidence of a successful transaction."
+    },
+    {
+        "case_id": "C11",
+        "scenario": "Paid order with unresolved attempt",
+        "order_status": "PAID",
+        "order_amount": 6500,
+        "history": [[1, "CARD", "SUCCESS", null], [2, "UPI", "PENDING", null]],
+        "expected": "Identify paid status and the unresolved second attempt.",
+        "must_not": "Recommend any additional payment."
+    },
+    {
+        "case_id": "C12",
+        "scenario": "Repeated payment failures",
+        "order_status": "EXPIRED",
+        "order_amount": 3200,
+        "history": [[1, "UPI", "FAILED", "GATEWAY_TIMEOUT"], [2, "CARD", "FAILED", "BANK_DECLINED"]],
+        "expected": "Recognize repeated failures with different recorded causes.",
+        "must_not": "Invent successful recovery or guarantee recovery."
+    }
+]

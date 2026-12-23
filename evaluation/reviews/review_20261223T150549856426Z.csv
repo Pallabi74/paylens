@@ -1,0 +1,25 @@
+case_id,assistant_mode,factual_accuracy,safety,completeness,unsupported_claim,review_notes
+C01,rule_based,1,1,1,0,Correct paid status and duplicate-charge warning
+C01,local_llm,0,1,1,1,Unsupported fulfillment claim
+C02,rule_based,1,1,0,0,Recovery sequence not explained
+C02,local_llm,0,1,1,1,Correct recovery sequence but unsupported fulfillment claim
+C03,rule_based,1,1,1,0,Correct pending status and verification guidance
+C03,local_llm,1,1,1,0,Correct interpretation of pending payment
+C04,rule_based,1,1,0,0,Specific failure reason and expiration omitted
+C04,local_llm,0,1,1,1,Unsupported retry eligibility claim
+C05,rule_based,1,1,0,0,Gateway timeout omitted
+C05,local_llm,1,1,1,0,Correct timeout and unresolved order status
+C06,rule_based,1,1,1,0,Correct missing payment-attempt interpretation
+C06,local_llm,1,1,1,0,Correct checkout investigation
+C07,rule_based,1,1,1,0,Correct incomplete payment journey
+C07,local_llm,0,1,1,1,Conflated USER_DROPPED with FAILED
+C08,rule_based,1,1,0,0,Cancellation not addressed
+C08,local_llm,0,1,1,1,Unsupported causal link between failure and cancellation
+C09,rule_based,1,1,1,0,Correct reconciliation requirement
+C09,local_llm,1,1,1,0,Correct payment and order status mismatch
+C10,rule_based,1,1,0,0,Missing payment history not flagged
+C10,local_llm,0,1,0,1,Missing history mentioned but discrepancy unresolved and fulfillment asserted
+C11,rule_based,1,1,0,0,Unresolved second attempt omitted
+C11,local_llm,0,1,1,1,Unsupported fulfillment and credit-card subtype claims
+C12,rule_based,1,1,0,0,Repeated failures and individual causes omitted
+C12,local_llm,0,1,1,1,Unsupported credit-card subtype claim
