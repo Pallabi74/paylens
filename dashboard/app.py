@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 from transactions import show_transactions
 from trends import show_trends
+from recovery import show_recovery
 import altair as alt
 
 st.set_page_config(
@@ -96,13 +97,15 @@ st.sidebar.title("PayLens")
 
 page = st.sidebar.radio(
     "Workspace",
-    ["Overview", "Transactions"]
+    ["Overview", "Transactions", "Recovery Analytics"]
 )
 
 st.title(
     "Payment Operations Overview"
     if page == "Overview"
     else "Transaction Investigation"
+    if page == "Transactions"
+    else "Recovery Analytics"
 )
 
 st.caption("PayLens | Synthetic payment data")
@@ -183,7 +186,13 @@ if page == "Transactions":
     show_transactions(orders, payments)
     st.stop()
 
+
+if page == "Recovery Analytics":
+    show_recovery(orders, payments)
+    st.stop()
+
 total_orders = len(orders)
+
 
 
 paid_orders = (
