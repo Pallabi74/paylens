@@ -1,5 +1,8 @@
 # PayLens
 
+[![PayLens CI](https://github.com/Pallabi74/paylens/actions/workflows/ci.yml/badge.svg)](https://github.com/Pallabi74/paylens/actions/workflows/ci.yml)
+
+
 **Payment Recovery Intelligence & AI Agent Effectiveness**
 
 PayLens is a fintech product analytics application designed to investigate
