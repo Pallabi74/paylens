@@ -45,7 +45,10 @@ orders = run_query("""
     )
     SELECT
         o.order_id,
+        m.merchant_id,
+        m.merchant_name,
         m.industry,
+        (o.created_at AT TIME ZONE 'Asia/Kolkata')::date AS order_date,
         o.order_amount,
         o.order_status,
         COALESCE(p.attempts, 0) AS attempts,
@@ -74,19 +77,85 @@ payments = run_query("""
 st.title("PayLens")
 st.caption("Payment Recovery Intelligence | Synthetic Data")
 
-industries = ["All"] + sorted(orders["industry"].unique().tolist())
+
+orders["order_date"] = pd.to_datetime(
+    orders["order_date"]
+).dt.date
+
+st.sidebar.title("PayLens")
+st.sidebar.header("Filters")
+
+industries = ["All"] + sorted(
+    orders["industry"].unique().tolist()
+)
 
 industry = st.sidebar.selectbox(
-    "Select industry",
-    industries
+    "Industry", industries
 )
 
 if industry != "All":
-    orders = orders[orders["industry"] == industry]
+    orders = orders[
+        orders["industry"] == industry
+    ]
+
+merchant_names = (
+    orders[["merchant_id", "merchant_name"]]
+    .drop_duplicates()
+    .set_index("merchant_id")["merchant_name"]
+    .to_dict()
+)
+
+merchant_options = [None] + sorted(merchant_names)
+
+merchant = st.sidebar.selectbox(
+    "Merchant",
+    merchant_options,
+    format_func=lambda mid:
+        "All merchants" if mid is None
+        else merchant_names[mid]
+)
+
+if merchant is not None:
+    orders = orders[
+        orders["merchant_id"] == merchant
+    ]
+
+min_date = orders["order_date"].min()
+max_date = orders["order_date"].max()
+
+date_range = st.sidebar.date_input(
+    "Order creation date",
+    value=(min_date, max_date),
+    min_value=min_date,
+    max_value=max_date
+)
+
+if len(date_range) != 2:
+    st.info("Please select both dates.")
+    st.stop()
+
+start_date, end_date = date_range
+
+orders = orders[
+    (orders["order_date"] >= start_date)
+    & (orders["order_date"] <= end_date)
+]
 
 payments = payments[
     payments["order_id"].isin(orders["order_id"])
 ]
+
+st.sidebar.caption(
+    "All metrics reflect the selected order cohort."
+)
+
+st.caption(
+    f"Selected period: {start_date} to {end_date}"
+)
+
+if orders.empty:
+    st.info("No orders found for this selection.")
+    st.stop()
 
 total_orders = len(orders)
 
