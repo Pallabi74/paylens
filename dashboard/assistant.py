@@ -5,6 +5,7 @@ from uuid import uuid4
 import streamlit as st
 
 from local_llm import explain_payment, MODEL_NAME
+from agent_analytics import show_agent_performance
 
 
 def record_event(
@@ -176,7 +177,10 @@ def show_interaction_analytics(run_query):
     c.metric("Rated Requests", rated, border=True)
     d.metric("Helpfulness", helpfulness, border=True)
 
-    st.dataframe(events, hide_index=True)
+    show_agent_performance(run_query)
+
+    with st.expander("Raw event log"):
+        st.dataframe(events, hide_index=True)
 
     st.caption(
         "Metrics include recorded local demo interactions. "
