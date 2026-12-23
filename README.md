@@ -125,39 +125,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Generate the synthetic dataset:
+Initialize a fresh database and synthetic dataset:
 
 ```bash
-mkdir -p data
-python scripts/generate_merchants.py
-python scripts/generate_orders.py
-python scripts/generate_payments.py
+python scripts/setup_database.py
 ```
 
-Create a new database on a fresh installation:
+The setup script applies migrations, generates and imports synthetic data, and validates database integrity.
+
+Skip this step if the database already exists.
+
+To initialize a separate test database:
 
 ```bash
-createdb paylens_analytics
-```
-
-Apply database migrations in order:
-
-```bash
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/schema.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/002_orders.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/003_payment_attempts.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/004_agent_events.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/005_agent_metrics.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/006_agent_analytics.sql
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -f database/007_data_quality.sql
-```
-
-Import the generated dataset:
-
-```bash
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -c "\copy merchants (merchant_name, industry, registered_at) FROM 'data/merchants.csv' WITH CSV HEADER"
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -c "\copy orders (merchant_id, order_amount, order_status, created_at) FROM 'data/orders.csv' WITH CSV HEADER"
-psql -d paylens_analytics -v ON_ERROR_STOP=1 -c "\copy payment_attempts (order_id, attempt_number, payment_method, payment_status, failure_reason, attempted_at, completed_at) FROM 'data/payment_attempts.csv' WITH CSV HEADER"
+python scripts/setup_database.py --database paylens_test
 ```
 
 Start the dashboard:
@@ -214,7 +195,7 @@ checks as not applicable.
 - Small offline assistant evaluation sample.
 - No real payment execution, refund or retry functionality.
 - Local deployment without production authentication or load testing.
-- Fresh-clone installation has not yet been independently verified.
+- Fresh database initialization verified locally; independent environment testing remains pending.
 
 ## Author
 
