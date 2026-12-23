@@ -9,6 +9,12 @@ class DatabaseError(RuntimeError):
     pass
 
 
+def public_demo():
+    return os.getenv(
+        "PAYLENS_PUBLIC_DEMO", "0"
+    ).strip().lower() in ("1", "true", "yes")
+
+
 def run_psql(arguments, sql_input=None):
 
     database_name = os.getenv(
@@ -75,6 +81,12 @@ def query_dataframe(sql):
 
 
 def execute_sql(sql, variables):
+
+    if public_demo():
+        raise DatabaseError(
+            "Database writes are disabled in public demo mode."
+        )
+
 
     arguments = []
 

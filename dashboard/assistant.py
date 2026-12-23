@@ -5,7 +5,7 @@ import streamlit as st
 
 from local_llm import explain_payment, MODEL_NAME
 from payment_rules import diagnose_payment
-from database_client import DatabaseError, execute_sql
+from database_client import DatabaseError, execute_sql, public_demo
 from agent_analytics import show_agent_performance
 from benchmark_analytics import show_benchmark_analytics
 
@@ -148,7 +148,73 @@ def show_interaction_analytics(run_query):
     )
 
 
+def show_public_assistant(orders, payments):
+
+    st.caption(
+        "Public demo | Rule-based investigation. "
+        "Local AI is available in the local installation."
+    )
+
+    if not orders.empty:
+
+        order_id = st.number_input(
+            "Enter order ID",
+            min_value=1,
+            value=int(orders.iloc[0]["order_id"]),
+            step=1
+        )
+
+        selected = orders[orders["order_id"] == order_id]
+
+        if selected.empty:
+            st.warning("Order not found in the current selection.")
+
+        elif st.button("Investigate Payment", type="primary"):
+
+            order = selected.iloc[0]
+
+            history = payments[
+                payments["order_id"] == order_id
+            ].sort_values("attempt_number")
+
+            st.subheader("Investigation Result")
+
+            a, b, c = st.columns(3)
+
+            a.metric(
+                "Order Status",
+                order["order_status"],
+                border=True
+            )
+
+            b.metric(
+                "Order Value",
+                f'₹{order["order_amount"]:,.0f}',
+                border=True
+            )
+
+            c.metric(
+                "Payment Attempts",
+                len(history),
+                border=True
+            )
+
+            st.dataframe(history, hide_index=True)
+            st.info(diagnose_payment(order, history))
+
+    st.caption("Public demo interactions are not recorded.")
+
+    st.divider()
+
+    show_benchmark_analytics()
+
+
 def show_assistant(orders, payments, run_query):
+
+    if public_demo():
+        show_public_assistant(orders, payments)
+        return
+
 
     st.caption("Read-only payment investigation")
 
