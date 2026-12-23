@@ -9,6 +9,7 @@ from transactions import show_transactions
 from trends import show_trends
 from recovery import show_recovery
 from merchant_insights import show_merchants
+from experiments import show_experiments
 import altair as alt
 
 st.set_page_config(
@@ -100,7 +101,7 @@ st.sidebar.title("PayLens")
 
 page = st.sidebar.radio(
     "Workspace",
-    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights"]
+    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights", "Experiments"]
 )
 
 
@@ -108,12 +109,27 @@ page_titles = {
     "Overview": "Payment Operations Overview",
     "Transactions": "Transaction Investigation",
     "Recovery Analytics": "Recovery Analytics",
-    "Merchant Insights": "Merchant Insights"
+    "Merchant Insights": "Merchant Insights",
+    "Experiments": "Experimentation Workspace"
 }
 
 st.title(page_titles[page])
 
+
 st.caption("PayLens | Synthetic payment data")
+
+if page == "Experiments":
+
+    merchant_count = run_query(
+        "SELECT COUNT(*) AS total FROM merchants"
+    )
+
+    show_experiments(
+        int(merchant_count.iloc[0]["total"])
+    )
+
+    st.stop()
+
 
 st.sidebar.header("Filters")
 
