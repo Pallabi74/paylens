@@ -8,6 +8,7 @@ import streamlit as st
 from transactions import show_transactions
 from trends import show_trends
 from recovery import show_recovery
+from merchant_insights import show_merchants
 import altair as alt
 
 st.set_page_config(
@@ -93,20 +94,24 @@ orders["order_date"] = pd.to_datetime(
 min_date = orders["order_date"].min()
 max_date = orders["order_date"].max()
 
+all_orders = orders.copy()
+
 st.sidebar.title("PayLens")
 
 page = st.sidebar.radio(
     "Workspace",
-    ["Overview", "Transactions", "Recovery Analytics"]
+    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights"]
 )
 
-st.title(
-    "Payment Operations Overview"
-    if page == "Overview"
-    else "Transaction Investigation"
-    if page == "Transactions"
-    else "Recovery Analytics"
-)
+
+page_titles = {
+    "Overview": "Payment Operations Overview",
+    "Transactions": "Transaction Investigation",
+    "Recovery Analytics": "Recovery Analytics",
+    "Merchant Insights": "Merchant Insights"
+}
+
+st.title(page_titles[page])
 
 st.caption("PayLens | Synthetic payment data")
 
@@ -177,7 +182,7 @@ st.caption(
     f"Selected period: {start_date} to {end_date}"
 )
 
-if orders.empty:
+if orders.empty and page != "Merchant Insights":
     st.info("No orders found for this selection.")
     st.stop()
 
@@ -191,7 +196,28 @@ if page == "Recovery Analytics":
     show_recovery(orders, payments)
     st.stop()
 
+
+if page == "Merchant Insights":
+
+    registry = run_query("""
+        SELECT
+            merchant_id,
+            merchant_name,
+            industry,
+            (registered_at AT TIME ZONE 'Asia/Kolkata')::date
+                AS registered_date
+        FROM merchants
+    """)
+
+    show_merchants(
+        orders, all_orders, registry,
+        industry, merchant, end_date
+    )
+
+    st.stop()
+
 total_orders = len(orders)
+
 
 
 
