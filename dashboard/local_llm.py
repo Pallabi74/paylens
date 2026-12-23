@@ -58,7 +58,20 @@ def explain_payment(facts, rule_diagnosis):
         with urlopen(request, timeout=90) as response:
             result = json.loads(response.read())
 
-        explanation = result["message"]["content"].strip()
+        if not isinstance(result, dict):
+            raise ValueError("Invalid model response")
+
+        message = result.get("message")
+
+        if not isinstance(message, dict):
+            raise ValueError("Missing model message")
+
+        content = message.get("content")
+
+        if not isinstance(content, str):
+            raise ValueError("Invalid message content")
+
+        explanation = content.strip()
 
         if not explanation:
             raise ValueError("Empty model response")
