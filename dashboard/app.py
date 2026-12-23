@@ -1,7 +1,5 @@
 
 
-import subprocess
-from io import StringIO
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +10,7 @@ from merchant_insights import show_merchants
 from experiments import show_experiments
 from assistant import show_assistant
 from data_quality import show_data_quality
+from database_client import DatabaseError, query_dataframe
 import altair as alt
 
 st.set_page_config(
@@ -21,19 +20,13 @@ st.set_page_config(
 
 
 def run_query(sql):
-    result = subprocess.run(
-        [
-            "psql", "-d", "paylens_analytics",
-            "-X", "--csv",
-            "-v", "ON_ERROR_STOP=1",
-            "-c", sql
-        ],
-        capture_output=True,
-        text=True,
-        check=True
-    )
 
-    return pd.read_csv(StringIO(result.stdout))
+    try:
+        return query_dataframe(sql)
+
+    except DatabaseError as error:
+        st.error(str(error))
+        st.stop()
 
 
 orders = run_query("""

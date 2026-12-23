@@ -1,4 +1,3 @@
-import subprocess
 import time
 from uuid import uuid4
 
@@ -6,6 +5,7 @@ import streamlit as st
 
 from local_llm import explain_payment, MODEL_NAME
 from payment_rules import diagnose_payment
+from database_client import DatabaseError, execute_sql
 from agent_analytics import show_agent_performance
 from benchmark_analytics import show_benchmark_analytics
 
@@ -44,23 +44,17 @@ def record_event(
 
     latency = "" if latency_ms is None else str(latency_ms)
 
-    subprocess.run(
-        [
-            "psql", "-X",
-            "-d", "paylens_analytics",
-            "-v", "ON_ERROR_STOP=1",
-            "-v", f"request_id={request_id}",
-            "-v", f"order_id={int(order_id)}",
-            "-v", f"event_name={event_name}",
-            "-v", f"assistant_mode={assistant_mode}",
-            "-v", f"response_mode={response_mode}",
-            "-v", f"model_name={model_name}",
-            "-v", f"latency_ms={latency}"
-        ],
-        input=sql,
-        text=True,
-        capture_output=True,
-        check=True
+    execute_sql(
+        sql,
+        {
+            "request_id": request_id,
+            "order_id": int(order_id),
+            "event_name": event_name,
+            "assistant_mode": assistant_mode,
+            "response_mode": response_mode,
+            "model_name": model_name,
+            "latency_ms": latency
+        }
     )
 
 
@@ -265,7 +259,7 @@ def show_assistant(orders, payments, run_query):
                     "rated": False
                 }
 
-            except subprocess.CalledProcessError:
+            except DatabaseError:
                 st.error("Could not record the assistant event.")
 
         result = st.session_state.get("assistant_result")
@@ -352,7 +346,7 @@ def show_assistant(orders, payments, run_query):
                         result["rated"] = True
                         st.rerun()
 
-                    except subprocess.CalledProcessError:
+                    except DatabaseError:
                         st.error("Feedback could not be saved.")
 
             else:
