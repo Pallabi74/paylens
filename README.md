@@ -249,6 +249,7 @@ DataFrame isolation and database connection scope isolation.
 
 ## Live Demo
 
-https://paylens-pallabi.streamlit.app
+[Open PayLens Dashboard](https://paylens-pallabi.streamlit.app)
 
-Read-only public demo using synthetic payment data. Live Ollama inference is available in the local installation.
+Read-only public demo using synthetic payment data.
+Live Ollama inference is available locally.
