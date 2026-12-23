@@ -10,6 +10,7 @@ from trends import show_trends
 from recovery import show_recovery
 from merchant_insights import show_merchants
 from experiments import show_experiments
+from assistant import show_assistant
 import altair as alt
 
 st.set_page_config(
@@ -101,7 +102,7 @@ st.sidebar.title("PayLens")
 
 page = st.sidebar.radio(
     "Workspace",
-    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights", "Experiments"]
+    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights", "Experiments", "Assistant Lab"]
 )
 
 
@@ -110,7 +111,8 @@ page_titles = {
     "Transactions": "Transaction Investigation",
     "Recovery Analytics": "Recovery Analytics",
     "Merchant Insights": "Merchant Insights",
-    "Experiments": "Experimentation Workspace"
+    "Experiments": "Experimentation Workspace",
+    "Assistant Lab": "Payment Troubleshooting Assistant"
 }
 
 st.title(page_titles[page])
@@ -232,7 +234,13 @@ if page == "Merchant Insights":
 
     st.stop()
 
+
+if page == "Assistant Lab":
+    show_assistant(orders, payments, run_query)
+    st.stop()
+
 total_orders = len(orders)
+
 
 
 
