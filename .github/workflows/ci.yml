@@ -1,0 +1,93 @@
+name: PayLens CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: paylens_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 55432
+      PGUSER: postgres
+      PGPASSWORD: paylens_ci_only
+      PGTZ: Asia/Kolkata
+      PAYLENS_DB_NAME: paylens_ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15.2'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Check PostgreSQL client
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -X -w -d postgres -c "SELECT version();"
+
+      - name: Check Python syntax
+        run: |
+          python -m compileall -q dashboard scripts evaluation tests
+
+      - name: Run unit tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Initialize test database
+        run: |
+          python scripts/setup_database.py --database "$PAYLENS_DB_NAME"
+
+      - name: Validate data quality
+        run: |
+          psql -X -w -d "$PAYLENS_DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f tests/test_data_quality.sql
+
+      - name: Configure runtime role
+        run: |
+          psql -X -w -d "$PAYLENS_DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f database/008_runtime_role.sql
+
+      - name: Test database access control
+        run: |
+          psql -X -w -d "$PAYLENS_DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f tests/test_access_control.sql
