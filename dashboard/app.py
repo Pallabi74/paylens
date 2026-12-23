@@ -6,6 +6,7 @@ from io import StringIO
 import pandas as pd
 import streamlit as st
 from transactions import show_transactions
+from trends import show_trends
 import altair as alt
 
 st.set_page_config(
@@ -271,6 +272,8 @@ col6.metric(
 
 st.divider()
 
+show_trends(orders)
+
 st.subheader("Order Conversion Funnel")
 
 funnel = pd.Series({
@@ -312,7 +315,26 @@ with left:
         finalized.groupby("payment_method")["success"].mean() * 100
     )
 
-    st.bar_chart(success_rate)
+
+    method_df = success_rate.rename_axis(
+        "Method"
+    ).reset_index(name="SuccessRate")
+
+    chart = alt.Chart(method_df).mark_bar().encode(
+        x=alt.X(
+            "SuccessRate:Q",
+            title="Success rate (%)",
+            scale=alt.Scale(domain=[0, 100])
+        ),
+        y=alt.Y("Method:N", sort="-x", title=None),
+        tooltip=[
+            "Method",
+            alt.Tooltip("SuccessRate:Q", format=".2f")
+        ]
+    ).properties(height=250)
+
+    st.altair_chart(chart)
+
 
 with right:
 
