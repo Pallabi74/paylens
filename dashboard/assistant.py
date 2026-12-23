@@ -1,21 +1,45 @@
-import streamlit as st
 import subprocess
+import time
 from uuid import uuid4
 
+import streamlit as st
 
-def record_event(request_id, order_id, event_name):
+from local_llm import explain_payment, MODEL_NAME
+
+
+def record_event(
+    request_id,
+    order_id,
+    event_name,
+    assistant_mode="rule_based",
+    response_mode="",
+    model_name="",
+    latency_ms=None
+):
 
     sql = """
         INSERT INTO agent_events (
-            request_id, order_id, event_name
+            request_id,
+            order_id,
+            event_name,
+            assistant_mode,
+            response_mode,
+            model_name,
+            latency_ms
         )
         VALUES (
             :'request_id'::uuid,
             :'order_id'::bigint,
-            :'event_name'
+            :'event_name',
+            :'assistant_mode',
+            NULLIF(:'response_mode', ''),
+            NULLIF(:'model_name', ''),
+            NULLIF(:'latency_ms', '')::numeric
         )
         ON CONFLICT DO NOTHING;
     """
+
+    latency = "" if latency_ms is None else str(latency_ms)
 
     subprocess.run(
         [
@@ -24,7 +48,11 @@ def record_event(request_id, order_id, event_name):
             "-v", "ON_ERROR_STOP=1",
             "-v", f"request_id={request_id}",
             "-v", f"order_id={int(order_id)}",
-            "-v", f"event_name={event_name}"
+            "-v", f"event_name={event_name}",
+            "-v", f"assistant_mode={assistant_mode}",
+            "-v", f"response_mode={response_mode}",
+            "-v", f"model_name={model_name}",
+            "-v", f"latency_ms={latency}"
         ],
         input=sql,
         text=True,
@@ -35,24 +63,147 @@ def record_event(request_id, order_id, event_name):
 
 def diagnose_payment(order, history):
 
+    if order["order_status"] == "PAID":
+        return (
+            "Order is recorded as paid. Verify fulfillment "
+            "status. Retrying may cause a duplicate charge."
+        )
+
     if history.empty:
-        return "No payment attempt recorded. Investigate checkout initiation."
+        return (
+            "No payment attempt recorded. "
+            "Investigate checkout initiation."
+        )
+
+    if history["payment_status"].eq("SUCCESS").any():
+        return (
+            "A successful payment exists, but the order "
+            "is not marked as paid. Reconcile the records "
+            "before considering another payment."
+        )
 
     if history["payment_status"].eq("PENDING").any():
-        return "Payment is pending. Verify the final status before considering another attempt."
-
-    if order["order_status"] == "PAID":
-        return "Order is recorded as paid. Verify fulfillment status and do not initiate another payment."
+        return (
+            "Payment is pending. Verify the final "
+            "status before considering another attempt."
+        )
 
     if history["payment_status"].eq("FAILED").any():
-        return "Review the recorded failure reasons, final order status and eligibility for further action."
+        return (
+            "Review recorded failure reasons, final order "
+            "status and eligibility for further action."
+        )
 
-    return "Payment was not completed. Investigate the recorded customer journey."
+    return (
+        "Payment was not completed. "
+        "Investigate the recorded customer journey."
+    )
+
+
+def build_payment_facts(order, history):
+
+    fields = [
+        "attempt_number",
+        "payment_method",
+        "payment_status",
+        "failure_reason"
+    ]
+
+    available = [
+        field for field in fields
+        if field in history.columns
+    ]
+
+    records = history[available].astype(object)
+    records = records.where(records.notna(), None)
+
+    return {
+        "order_id": int(order["order_id"]),
+        "order_status": order["order_status"],
+        "order_amount": float(order["order_amount"]),
+        "currency": "INR",
+        "payment_attempts": len(history),
+        "payment_history": records.to_dict("records")
+    }
+
+
+def show_interaction_analytics(run_query):
+
+    st.divider()
+    st.subheader("Assistant Interaction Analytics")
+
+    events = run_query("""
+        SELECT
+            request_id,
+            order_id,
+            event_name,
+            assistant_mode,
+            response_mode,
+            model_name,
+            latency_ms,
+            event_time
+        FROM agent_events
+        ORDER BY event_time DESC
+    """)
+
+    def count_requests(event):
+        return events.loc[
+            events["event_name"] == event,
+            "request_id"
+        ].nunique()
+
+    requests = count_requests("diagnosis_requested")
+    completed = count_requests("diagnosis_completed")
+    helpful = count_requests("feedback_helpful")
+    unhelpful = count_requests("feedback_not_helpful")
+
+    rated = helpful + unhelpful
+
+    completion_rate = (
+        f"{100 * completed / requests:.2f}%"
+        if requests else "N/A"
+    )
+
+    helpfulness = (
+        f"{100 * helpful / rated:.2f}%"
+        if rated else "N/A"
+    )
+
+    a, b, c, d = st.columns(4)
+
+    a.metric("Requests", requests, border=True)
+    b.metric("Completion Rate", completion_rate, border=True)
+    c.metric("Rated Requests", rated, border=True)
+    d.metric("Helpfulness", helpfulness, border=True)
+
+    st.dataframe(events, hide_index=True)
+
+    st.caption(
+        "Metrics include recorded local demo interactions. "
+        "Helpfulness does not establish verified issue resolution."
+    )
 
 
 def show_assistant(orders, payments, run_query):
 
-    st.caption("Read-only payment investigation | Rule-based prototype")
+    st.caption("Read-only payment investigation")
+
+    if orders.empty:
+        st.warning("No orders match the current filters.")
+        show_interaction_analytics(run_query)
+        return
+
+    mode_label = st.radio(
+        "Assistant Mode",
+        ["Rule-based", "Local AI"],
+        horizontal=True
+    )
+
+    mode = (
+        "local_llm"
+        if mode_label == "Local AI"
+        else "rule_based"
+    )
 
     order_id = st.number_input(
         "Enter order ID",
@@ -64,7 +215,6 @@ def show_assistant(orders, payments, run_query):
     selected = orders[orders["order_id"] == order_id]
 
     if selected.empty:
-
         st.warning("Order not found in the current selection.")
 
     else:
@@ -77,39 +227,85 @@ def show_assistant(orders, payments, run_query):
 
         if st.button("Investigate Payment", type="primary"):
 
+            st.session_state.pop("assistant_result", None)
             request_id = str(uuid4())
 
             try:
 
                 record_event(
-                    request_id, order_id, "diagnosis_requested"
+                    request_id, order_id,
+                    "diagnosis_requested", mode
                 )
 
+                started = time.perf_counter()
                 response = diagnose_payment(order, history)
 
+                explanation = None
+                response_mode = "rule_based"
+                model_name = ""
+
+                if mode == "local_llm":
+
+                    model_name = MODEL_NAME
+
+                    with st.spinner("Analyzing payment history..."):
+
+                        try:
+
+                            facts = build_payment_facts(
+                                order, history
+                            )
+
+                            ai_result = explain_payment(
+                                facts, response
+                            )
+
+                            explanation = ai_result["explanation"]
+                            response_mode = "local_llm"
+
+                        except RuntimeError:
+                            response_mode = "rule_based_fallback"
+
+                latency_ms = round(
+                    (time.perf_counter() - started) * 1000,
+                    2
+                )
+
                 record_event(
-                    request_id, order_id, "diagnosis_completed"
+                    request_id,
+                    order_id,
+                    "diagnosis_completed",
+                    mode,
+                    response_mode,
+                    model_name,
+                    latency_ms
                 )
 
                 st.session_state["assistant_result"] = {
                     "request_id": request_id,
                     "order_id": int(order_id),
+                    "requested_mode": mode,
+                    "response_mode": response_mode,
                     "response": response,
+                    "explanation": explanation,
+                    "latency_ms": latency_ms,
                     "rated": False
                 }
 
-            except subprocess.CalledProcessError as error:
-
+            except subprocess.CalledProcessError:
                 st.error("Could not record the assistant event.")
-                st.code(error.stderr)
 
         result = st.session_state.get("assistant_result")
 
-        if result and result["order_id"] == order_id:
+        if (
+            result
+            and result["order_id"] == order_id
+            and result.get("requested_mode") == mode
+        ):
 
             st.subheader("Investigation Result")
 
-            a, b, c = st.columns(3)
+            a, b, c, d = st.columns(4)
 
             a.metric(
                 "Order Status",
@@ -129,9 +325,30 @@ def show_assistant(orders, payments, run_query):
                 border=True
             )
 
+            d.metric(
+                "Response Time",
+                f'{result["latency_ms"] / 1000:.2f} s',
+                border=True
+            )
+
             st.dataframe(history, hide_index=True)
 
+            st.markdown("**Rule-based diagnosis**")
             st.info(result["response"])
+
+            if result["response_mode"] == "rule_based_fallback":
+                st.warning(
+                    "Local AI unavailable. "
+                    "Rule-based diagnosis returned instead."
+                )
+
+            if result["explanation"]:
+                st.markdown("**AI-generated explanation**")
+                st.text(result["explanation"])
+                st.caption(
+                    "Model-generated interpretation. "
+                    "Verify against payment records."
+                )
 
             if not result["rated"]:
 
@@ -155,89 +372,17 @@ def show_assistant(orders, payments, run_query):
                         record_event(
                             result["request_id"],
                             order_id,
-                            event
+                            event,
+                            mode
                         )
 
                         result["rated"] = True
                         st.rerun()
 
                     except subprocess.CalledProcessError:
-
                         st.error("Feedback could not be saved.")
 
             else:
-
                 st.success("Feedback recorded.")
 
-    st.divider()
-
-    st.subheader("Assistant Interaction Analytics")
-
-    events = run_query("""
-        SELECT
-            request_id,
-            order_id,
-            event_name,
-            event_time
-        FROM agent_events
-        ORDER BY event_time DESC
-    """)
-
-    requests = events.loc[
-        events["event_name"] == "diagnosis_requested",
-        "request_id"
-    ].nunique()
-
-    completed = events.loc[
-        events["event_name"] == "diagnosis_completed",
-        "request_id"
-    ].nunique()
-
-    helpful_count = events.loc[
-        events["event_name"] == "feedback_helpful",
-        "request_id"
-    ].nunique()
-
-    unhelpful_count = events.loc[
-        events["event_name"] == "feedback_not_helpful",
-        "request_id"
-    ].nunique()
-
-    rated = helpful_count + unhelpful_count
-
-    completion_rate = (
-        completed / requests * 100
-        if requests else None
-    )
-
-    helpfulness = (
-        helpful_count / rated * 100
-        if rated else None
-    )
-
-    a, b, c, d = st.columns(4)
-
-    a.metric("Requests", requests, border=True)
-
-    b.metric(
-        "Completion Rate",
-        f"{completion_rate:.2f}%"
-        if completion_rate is not None else "N/A",
-        border=True
-    )
-
-    c.metric("Rated Requests", rated, border=True)
-
-    d.metric(
-        "Helpfulness",
-        f"{helpfulness:.2f}%"
-        if helpfulness is not None else "N/A",
-        border=True
-    )
-
-    st.dataframe(events, hide_index=True)
-
-    st.caption(
-        "Metrics include recorded local demo interactions. "
-        "Helpfulness does not establish verified issue resolution."
-    )
+    show_interaction_analytics(run_query)
