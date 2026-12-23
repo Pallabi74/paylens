@@ -7,6 +7,7 @@ import streamlit as st
 from local_llm import explain_payment, MODEL_NAME
 from payment_rules import diagnose_payment
 from agent_analytics import show_agent_performance
+from benchmark_analytics import show_benchmark_analytics
 
 
 def record_event(
@@ -142,6 +143,7 @@ def show_interaction_analytics(run_query):
     d.metric("Helpfulness", helpfulness, border=True)
 
     show_agent_performance(run_query)
+    show_benchmark_analytics()
 
     with st.expander("Raw event log"):
         st.dataframe(events, hide_index=True)
@@ -172,6 +174,9 @@ def show_assistant(orders, payments, run_query):
         if mode_label == "Local AI"
         else "rule_based"
     )
+
+    if mode == "local_llm":
+        st.warning("Experimental explanation mode. Verify against payment records and rule-based diagnosis.")
 
     order_id = st.number_input(
         "Enter order ID",
