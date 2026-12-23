@@ -5,6 +5,7 @@ from uuid import uuid4
 import streamlit as st
 
 from local_llm import explain_payment, MODEL_NAME
+from payment_rules import diagnose_payment
 from agent_analytics import show_agent_performance
 
 
@@ -62,45 +63,6 @@ def record_event(
     )
 
 
-def diagnose_payment(order, history):
-
-    if order["order_status"] == "PAID":
-        return (
-            "Order is recorded as paid. Verify fulfillment "
-            "status. Retrying may cause a duplicate charge."
-        )
-
-    if history.empty:
-        return (
-            "No payment attempt recorded. "
-            "Investigate checkout initiation."
-        )
-
-    if history["payment_status"].eq("SUCCESS").any():
-        return (
-            "A successful payment exists, but the order "
-            "is not marked as paid. Reconcile the records "
-            "before considering another payment."
-        )
-
-    if history["payment_status"].eq("PENDING").any():
-        return (
-            "Payment is pending. Verify the final "
-            "status before considering another attempt."
-        )
-
-    if history["payment_status"].eq("FAILED").any():
-        return (
-            "Review recorded failure reasons, final order "
-            "status and eligibility for further action."
-        )
-
-    return (
-        "Payment was not completed. "
-        "Investigate the recorded customer journey."
-    )
-
-
 def build_payment_facts(order, history):
 
     fields = [
@@ -123,6 +85,8 @@ def build_payment_facts(order, history):
         "order_status": order["order_status"],
         "order_amount": float(order["order_amount"]),
         "currency": "INR",
+        "fulfillment_status": "NOT_AVAILABLE",
+        "retry_eligibility": "NOT_AVAILABLE",
         "payment_attempts": len(history),
         "payment_history": records.to_dict("records")
     }
