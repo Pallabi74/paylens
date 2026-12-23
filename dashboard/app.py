@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 from transactions import show_transactions
 from trends import show_trends
+from business_insights import show_business_insights
 from recovery import show_recovery
 from merchant_insights import show_merchants
 from experiments import show_experiments
@@ -363,6 +364,10 @@ col6.metric(
     border=True,
     help=f"Exact simulated recovered value: ₹{recovered_value:,.2f}"
 )
+
+st.divider()
+
+show_business_insights(orders, payments)
 
 st.divider()
 
