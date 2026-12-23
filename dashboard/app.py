@@ -106,12 +106,75 @@ recovered_value = orders.loc[
     "order_amount"
 ].sum()
 
-col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Total Orders", f"{total_orders:,}")
-col2.metric("Conversion Rate", f"{conversion:.2f}%")
-col3.metric("Recovered Orders", f"{recovered_orders:,}")
-col4.metric("Recovered Value", f"₹{recovered_value:,.0f}")
+failed_orders = payments.loc[
+    payments["payment_status"] == "FAILED",
+    "order_id"
+].nunique()
+
+recovery_rate = (
+    recovered_orders / failed_orders * 100
+    if failed_orders else None
+)
+
+finalized_payments = payments[
+    payments["payment_status"] != "PENDING"
+]
+
+payment_success_rate = (
+    (finalized_payments["payment_status"] == "SUCCESS").mean() * 100
+    if len(finalized_payments) else None
+)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric(
+    "Total Orders",
+    f"{total_orders:,}",
+    border=True
+)
+
+col2.metric(
+    "Order Conversion",
+    f"{conversion:.2f}%" if total_orders else "N/A",
+    border=True,
+    help="Paid orders divided by total created orders."
+)
+
+col3.metric(
+    "Payment Success",
+    f"{payment_success_rate:.2f}%"
+    if payment_success_rate is not None else "N/A",
+    border=True,
+    help="Successful attempts divided by finalized attempts."
+)
+
+col4, col5, col6 = st.columns(3)
+
+col4.metric(
+    "Recovered Orders",
+    f"{recovered_orders:,}",
+    border=True
+)
+
+col5.metric(
+    "Recovery Rate",
+    f"{recovery_rate:.2f}%"
+    if recovery_rate is not None else "N/A",
+    border=True,
+    help="Recovered orders divided by orders with previous failures."
+)
+
+col6.metric(
+    "Recovered Order Value",
+    f"₹{recovered_value / 10000000:.2f} Cr"
+    if recovered_value >= 10000000
+    else f"₹{recovered_value:,.0f}",
+    border=True,
+    help=f"Exact simulated recovered value: ₹{recovered_value:,.2f}"
+)
+
+st.divider()
 
 st.subheader("Order Conversion Funnel")
 
