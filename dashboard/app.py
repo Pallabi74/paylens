@@ -11,6 +11,7 @@ from recovery import show_recovery
 from merchant_insights import show_merchants
 from experiments import show_experiments
 from assistant import show_assistant
+from data_quality import show_data_quality
 import altair as alt
 
 st.set_page_config(
@@ -102,7 +103,7 @@ st.sidebar.title("PayLens")
 
 page = st.sidebar.radio(
     "Workspace",
-    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights", "Experiments", "Assistant Lab"]
+    ["Overview", "Transactions", "Recovery Analytics", "Merchant Insights", "Experiments", "Assistant Lab", "Data Quality"]
 )
 
 
@@ -112,7 +113,8 @@ page_titles = {
     "Recovery Analytics": "Recovery Analytics",
     "Merchant Insights": "Merchant Insights",
     "Experiments": "Experimentation Workspace",
-    "Assistant Lab": "Payment Troubleshooting Assistant"
+    "Assistant Lab": "Payment Troubleshooting Assistant",
+    "Data Quality": "Data Quality"
 }
 
 st.title(page_titles[page])
@@ -193,7 +195,7 @@ payments = payments[
 ]
 
 st.sidebar.caption(
-    "All metrics reflect the selected order cohort."
+    "Order analytics use the selected cohort. Monitoring and validation have separate scopes."
 )
 
 st.caption(
@@ -234,6 +236,10 @@ if page == "Merchant Insights":
 
     st.stop()
 
+
+if page == "Data Quality":
+    show_data_quality(run_query)
+    st.stop()
 
 if page == "Assistant Lab":
     show_assistant(orders, payments, run_query)
